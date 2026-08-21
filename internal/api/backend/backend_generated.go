@@ -75,6 +75,52 @@ func (mr *MockServiceMockRecorder) AckAlert(ctx, id, req any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AckAlert", reflect.TypeOf((*MockService)(nil).AckAlert), ctx, id, req)
 }
 
+// AttestationsForPeriod mocks base method.
+func (m *MockService) AttestationsForPeriod(ctx context.Context, periodID string) ([]storage.PeriodAttestation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AttestationsForPeriod", ctx, periodID)
+	ret0, _ := ret[0].([]storage.PeriodAttestation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AttestationsForPeriod indicates an expected call of AttestationsForPeriod.
+func (mr *MockServiceMockRecorder) AttestationsForPeriod(ctx, periodID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AttestationsForPeriod", reflect.TypeOf((*MockService)(nil).AttestationsForPeriod), ctx, periodID)
+}
+
+// ChainHead mocks base method.
+func (m *MockService) ChainHead(ctx context.Context) (int64, []byte, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ChainHead", ctx)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].([]byte)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// ChainHead indicates an expected call of ChainHead.
+func (mr *MockServiceMockRecorder) ChainHead(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChainHead", reflect.TypeOf((*MockService)(nil).ChainHead), ctx)
+}
+
+// CloseJournal mocks base method.
+func (m *MockService) CloseJournal(ctx context.Context) (*models.Closure, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CloseJournal", ctx)
+	ret0, _ := ret[0].(*models.Closure)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CloseJournal indicates an expected call of CloseJournal.
+func (mr *MockServiceMockRecorder) CloseJournal(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CloseJournal", reflect.TypeOf((*MockService)(nil).CloseJournal), ctx)
+}
+
 // CreatePolicy mocks base method.
 func (m *MockService) CreatePolicy(ctx context.Context, req *service.CreatePolicyRequest) (*models.Policy, error) {
 	m.ctrl.T.Helper()
@@ -163,6 +209,51 @@ func (mr *MockServiceMockRecorder) GetAlert(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAlert", reflect.TypeOf((*MockService)(nil).GetAlert), ctx, id)
 }
 
+// GetAuditEntry mocks base method.
+func (m *MockService) GetAuditEntry(ctx context.Context, sequence int64) (*models.AuditEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAuditEntry", ctx, sequence)
+	ret0, _ := ret[0].(*models.AuditEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAuditEntry indicates an expected call of GetAuditEntry.
+func (mr *MockServiceMockRecorder) GetAuditEntry(ctx, sequence any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAuditEntry", reflect.TypeOf((*MockService)(nil).GetAuditEntry), ctx, sequence)
+}
+
+// GetClosingSchedule mocks base method.
+func (m *MockService) GetClosingSchedule(ctx context.Context) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetClosingSchedule", ctx)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetClosingSchedule indicates an expected call of GetClosingSchedule.
+func (mr *MockServiceMockRecorder) GetClosingSchedule(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetClosingSchedule", reflect.TypeOf((*MockService)(nil).GetClosingSchedule), ctx)
+}
+
+// GetClosure mocks base method.
+func (m *MockService) GetClosure(ctx context.Context, id int64) (*models.Closure, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetClosure", ctx, id)
+	ret0, _ := ret[0].(*models.Closure)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetClosure indicates an expected call of GetClosure.
+func (mr *MockServiceMockRecorder) GetClosure(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetClosure", reflect.TypeOf((*MockService)(nil).GetClosure), ctx, id)
+}
+
 // GetEvaluation mocks base method.
 func (m *MockService) GetEvaluation(ctx context.Context, id uuid.UUID) (*models.Evaluation, error) {
 	m.ctrl.T.Helper()
@@ -223,6 +314,21 @@ func (mr *MockServiceMockRecorder) GetRule(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRule", reflect.TypeOf((*MockService)(nil).GetRule), ctx, id)
 }
 
+// GetRuleRevision mocks base method.
+func (m *MockService) GetRuleRevision(ctx context.Context, ruleID uuid.UUID, revision int64) (*models.RuleRevision, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRuleRevision", ctx, ruleID, revision)
+	ret0, _ := ret[0].(*models.RuleRevision)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRuleRevision indicates an expected call of GetRuleRevision.
+func (mr *MockServiceMockRecorder) GetRuleRevision(ctx, ruleID, revision any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRuleRevision", reflect.TypeOf((*MockService)(nil).GetRuleRevision), ctx, ruleID, revision)
+}
+
 // ListAlertEvents mocks base method.
 func (m *MockService) ListAlertEvents(ctx context.Context, alertID uuid.UUID, q storage.GetAlertEventsQuery) (*bunpaginate.Cursor[models.AlertEvent], error) {
 	m.ctrl.T.Helper()
@@ -251,6 +357,37 @@ func (m *MockService) ListAlerts(ctx context.Context, q storage.GetAlertsQuery) 
 func (mr *MockServiceMockRecorder) ListAlerts(ctx, q any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAlerts", reflect.TypeOf((*MockService)(nil).ListAlerts), ctx, q)
+}
+
+// ListAuditEntries mocks base method.
+func (m *MockService) ListAuditEntries(ctx context.Context, f storage.AuditEntryFilters, afterSeq int64, limit int) ([]models.AuditEntry, int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAuditEntries", ctx, f, afterSeq, limit)
+	ret0, _ := ret[0].([]models.AuditEntry)
+	ret1, _ := ret[1].(int64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// ListAuditEntries indicates an expected call of ListAuditEntries.
+func (mr *MockServiceMockRecorder) ListAuditEntries(ctx, f, afterSeq, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAuditEntries", reflect.TypeOf((*MockService)(nil).ListAuditEntries), ctx, f, afterSeq, limit)
+}
+
+// ListClosures mocks base method.
+func (m *MockService) ListClosures(ctx context.Context) ([]models.Closure, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListClosures", ctx)
+	ret0, _ := ret[0].([]models.Closure)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListClosures indicates an expected call of ListClosures.
+func (mr *MockServiceMockRecorder) ListClosures(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListClosures", reflect.TypeOf((*MockService)(nil).ListClosures), ctx)
 }
 
 // ListEvaluations mocks base method.
@@ -298,6 +435,21 @@ func (mr *MockServiceMockRecorder) ListReconciliations(ctx, q any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListReconciliations", reflect.TypeOf((*MockService)(nil).ListReconciliations), ctx, q)
 }
 
+// ListRuleRevisions mocks base method.
+func (m *MockService) ListRuleRevisions(ctx context.Context, ruleID uuid.UUID) ([]models.RuleRevision, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRuleRevisions", ctx, ruleID)
+	ret0, _ := ret[0].([]models.RuleRevision)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRuleRevisions indicates an expected call of ListRuleRevisions.
+func (mr *MockServiceMockRecorder) ListRuleRevisions(ctx, ruleID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRuleRevisions", reflect.TypeOf((*MockService)(nil).ListRuleRevisions), ctx, ruleID)
+}
+
 // ListRules mocks base method.
 func (m *MockService) ListRules(ctx context.Context, q storage.GetRulesQuery) (*bunpaginate.Cursor[models.Rule], error) {
 	m.ctrl.T.Helper()
@@ -311,6 +463,21 @@ func (m *MockService) ListRules(ctx context.Context, q storage.GetRulesQuery) (*
 func (mr *MockServiceMockRecorder) ListRules(ctx, q any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRules", reflect.TypeOf((*MockService)(nil).ListRules), ctx, q)
+}
+
+// ListVerificationKeys mocks base method.
+func (m *MockService) ListVerificationKeys(ctx context.Context) ([]storage.VerificationKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListVerificationKeys", ctx)
+	ret0, _ := ret[0].([]storage.VerificationKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListVerificationKeys indicates an expected call of ListVerificationKeys.
+func (mr *MockServiceMockRecorder) ListVerificationKeys(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListVerificationKeys", reflect.TypeOf((*MockService)(nil).ListVerificationKeys), ctx)
 }
 
 // PatchRule mocks base method.
@@ -357,6 +524,20 @@ func (mr *MockServiceMockRecorder) ResolveAlert(ctx, id, req any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveAlert", reflect.TypeOf((*MockService)(nil).ResolveAlert), ctx, id, req)
 }
 
+// SetClosingSchedule mocks base method.
+func (m *MockService) SetClosingSchedule(ctx context.Context, cron string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetClosingSchedule", ctx, cron)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetClosingSchedule indicates an expected call of SetClosingSchedule.
+func (mr *MockServiceMockRecorder) SetClosingSchedule(ctx, cron any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetClosingSchedule", reflect.TypeOf((*MockService)(nil).SetClosingSchedule), ctx, cron)
+}
+
 // SnoozeAlert mocks base method.
 func (m *MockService) SnoozeAlert(ctx context.Context, id uuid.UUID, req *service.SnoozeAlertRequest) (*models.Alert, error) {
 	m.ctrl.T.Helper()
@@ -385,6 +566,38 @@ func (m *MockService) UnsnoozeAlert(ctx context.Context, id uuid.UUID, req *serv
 func (mr *MockServiceMockRecorder) UnsnoozeAlert(ctx, id, req any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnsnoozeAlert", reflect.TypeOf((*MockService)(nil).UnsnoozeAlert), ctx, id, req)
+}
+
+// VerifyChain mocks base method.
+func (m *MockService) VerifyChain(ctx context.Context, fromSeq, toSeq int64) (*models.ChainVerification, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "VerifyChain", ctx, fromSeq, toSeq)
+	ret0, _ := ret[0].(*models.ChainVerification)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// VerifyChain indicates an expected call of VerifyChain.
+func (mr *MockServiceMockRecorder) VerifyChain(ctx, fromSeq, toSeq any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VerifyChain", reflect.TypeOf((*MockService)(nil).VerifyChain), ctx, fromSeq, toSeq)
+}
+
+// VerifyClosure mocks base method.
+func (m *MockService) VerifyClosure(ctx context.Context, id int64) (*models.Closure, bool, string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "VerifyClosure", ctx, id)
+	ret0, _ := ret[0].(*models.Closure)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(string)
+	ret3, _ := ret[3].(error)
+	return ret0, ret1, ret2, ret3
+}
+
+// VerifyClosure indicates an expected call of VerifyClosure.
+func (mr *MockServiceMockRecorder) VerifyClosure(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VerifyClosure", reflect.TypeOf((*MockService)(nil).VerifyClosure), ctx, id)
 }
 
 // MockBackend is a mock of Backend interface.

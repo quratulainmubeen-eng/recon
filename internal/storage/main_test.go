@@ -55,5 +55,18 @@ func newStore(t *testing.T) *Storage {
 	err = migrations.Migrate(context.Background(), db)
 	require.NoError(t, err)
 
-	return NewStorage(db)
+	// Tests get a real chain rather than a nil one. A storage without a chain
+	// fails every journalled write by design, so wiring it here keeps that
+	// failure mode meaningful in production instead of something tests routinely
+	// tolerate.
+	store, err := EnsureAuditChain(ctx, NewStorage(db), AuditChainSettings{
+		Pepper: "test-pepper",
+	})
+	require.NoError(t, err)
+
+	// And a real open closure, for the same reason: every journalled write lands
+	// inside one, so a store without it would let tests pass against a shape
+	// production never has.
+	require.NoError(t, store.InitClosures(ctx))
+	return store
 }

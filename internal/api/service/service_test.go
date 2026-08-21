@@ -225,4 +225,40 @@ func (s *mockStore) ListAlertEvents(context.Context, uuid.UUID, storage.GetAlert
 	return nil, nil
 }
 
+func (s *mockStore) ListAuditEntries(context.Context, storage.AuditEntryFilters, int64, int) ([]models.AuditEntry, int64, error) {
+	return nil, 0, nil
+}
+func (s *mockStore) GetAuditEntry(context.Context, int64) (*models.AuditEntry, error) {
+	return nil, nil
+}
+func (s *mockStore) ChainHead(context.Context) (int64, []byte, error) {
+	return 0, nil, nil
+}
+func (s *mockStore) VerifyChain(context.Context, int64, int64) (*models.ChainVerification, error) {
+	return nil, nil
+}
+func (s *mockStore) ListRuleRevisions(context.Context, uuid.UUID) ([]models.RuleRevision, error) {
+	return nil, nil
+}
+func (s *mockStore) GetRuleRevision(context.Context, uuid.UUID, int64) (*models.RuleRevision, error) {
+	return nil, nil
+}
+func (s *mockStore) ListClosures(context.Context) ([]models.Closure, error) {
+	return nil, nil
+}
+func (s *mockStore) GetClosure(context.Context, int64) (*models.Closure, error) {
+	return nil, nil
+}
+func (s *mockStore) AttestationsForPeriod(context.Context, string) ([]storage.PeriodAttestation, error) {
+	return nil, nil
+}
+func (s *mockStore) VerifyClosureSignature(context.Context, *models.Closure) (bool, string, error) {
+	return false, "", nil
+}
+func (s *mockStore) GetClosingSchedule(context.Context) (string, error) { return "", nil }
+func (s *mockStore) SetClosingSchedule(context.Context, string) error   { return nil }
+func (s *mockStore) ListVerificationKeys(context.Context) ([]storage.VerificationKey, error) {
+	return nil, nil
+}
+
 var _ Store = (*mockStore)(nil)

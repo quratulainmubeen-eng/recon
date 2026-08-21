@@ -400,6 +400,384 @@ paths:
       security:
         - Authorization: [reconciliation:write]
 
+  /audit-entries:
+    get:
+      summary: Walk the audit journal
+      operationId: listAuditEntries
+      description: |
+        Returns a page of the module's append-only, hash-chained journal in chain
+        order. Every state-bearing operation is here: controls created, revised
+        and deleted, every evaluation (passing ones included — those are what
+        prove a control ran on the days nothing was wrong), every alert
+        transition including the ones whose notification was suppressed, and
+        every period seal.
+
+        The `sequence` is dense: consecutive entries have consecutive numbers, so
+        a removed entry leaves a hole that `POST /audit-entries/verify` reports.
+        Page with `after=<sequence>`; `head` tells you where the journal
+        currently ends, so you know how much is left without a second call.
+
+        `actor=system` and `actor=human` split machine-run controls from human
+        intervention. That distinction is bound into each entry's hash rather
+        than declared in a field, so it is worth relying on.
+
+        Payloads are omitted here — read a single entry to get its memento.
+      tags: [reconciliation.v1]
+      parameters:
+        - name: kind
+          in: query
+          description: Comma-separated operation kinds to include.
+          schema:
+            type: string
+            example: evaluation.committed,alert.transition
+        - { name: ruleID, in: query, schema: { type: string, format: uuid } }
+        - { name: alertID, in: query, schema: { type: string, format: uuid } }
+        - { name: evaluationID, in: query, schema: { type: string, format: uuid } }
+        - name: periodID
+          in: query
+          description: Reconciliation period, e.g. `2026-05`.
+          schema: { type: string }
+        - name: subject
+          in: query
+          description: Exact match on the acting principal's token subject.
+          schema: { type: string }
+        - name: actor
+          in: query
+          description: Restrict to machine-run or human-initiated entries.
+          schema: { type: string, enum: [system, human] }
+        - { name: fromSequence, in: query, schema: { type: integer, format: int64 } }
+        - { name: toSequence, in: query, schema: { type: integer, format: int64 } }
+        - name: from
+          in: query
+          description: RFC3339 lower bound on the entry timestamp.
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: RFC3339 upper bound on the entry timestamp.
+          schema: { type: string, format: date-time }
+        - name: after
+          in: query
+          description: Resume after this sequence.
+          schema: { type: integer, format: int64 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+      responses:
+        '200':
+          description: A page of the journal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEntriesResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
+  /audit-entries/{sequence}:
+    parameters:
+      - name: sequence
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      summary: Read one journal entry
+      operationId: getAuditEntry
+      description: |
+        Returns one entry including its memento — the exact canonical bytes that
+        were hashed. `memento` is base64 and is the authoritative form for
+        recomputing `mementoDigest` yourself; `mementoJSON` is the same bytes
+        parsed, for reading.
+
+        The canonical form is JCS-inspired and has four rules, so a client in any
+        language can reproduce it: object keys sorted by UTF-8 byte sequence, no
+        insignificant whitespace, number literals preserved exactly as written
+        (never re-parsed through a float), and standard JSON string escaping with
+        HTML escaping disabled.
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The entry, with its payload.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEntry' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
+  /audit-entries/verify:
+    post:
+      summary: Verify the journal's integrity
+      operationId: verifyAuditChain
+      description: |
+        Recomputes a range of the chain and reports whether it is intact. An
+        empty body verifies everything, which is usually the request you want.
+        Pass `periodID` to verify exactly the range a period seal covers — the
+        short path to "prove May was not touched after we closed it".
+
+        The walk stops at the first violation: past a break, every downstream
+        comparison is meaningless. Violations are `HASH_MISMATCH` (a hashed field
+        was altered), `SEQUENCE_GAP` (an entry was removed), `BROKEN_LINK`
+        (entries were reordered or spliced) and `MEMENTO_DIGEST_MISMATCH` (a
+        payload was edited).
+
+        One limitation worth knowing: past the most recent seal, deletion of the
+        journal's tail is not detectable from the journal alone, because the head
+        is derived from the same table. Sealing periods is what closes that
+        window — a seal commits to a boundary, so anything removed below it is
+        caught.
+      tags: [reconciliation.v1]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyChainRequest' }
+      responses:
+        '200':
+          description: |
+            The verification result. Note that a detected violation is still a
+            200 — the request succeeded, and the answer is that the journal is
+            broken.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChainVerification' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
+  /audit-signing-keys:
+    get:
+      summary: Public keys that verify period seals
+      operationId: listAuditSigningKeys
+      description: |
+        Returns the Ed25519 public keys this installation signs period seals
+        with. This is the only value an auditor needs from us in order to check a
+        seal independently: recompute the sealing hash from the seal's own
+        published fields, then verify the signature against the key whose id the
+        seal names.
+
+        Retired keys stay listed. A seal signed two years ago has to remain
+        checkable after a rotation.
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The published verification keys, active first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/VerificationKey' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
+  /closures:
+    get:
+      summary: List closures
+      operationId: listClosures
+      description: |
+        Returns every closure, most recent first, including the one currently
+        open. Exactly one closure is open at any time.
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The closures.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Closure' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+    post:
+      summary: Close the journal
+      operationId: closeJournal
+      description: |
+        Seals the open closure and opens its successor in the same transaction.
+
+        Takes no arguments, and that absence is the design. A closure carries the
+        range it was opened with, so there is nothing for a caller to name and
+        therefore nothing to name wrongly — the ordering mistakes a period seal
+        had to guard against cannot be expressed here.
+
+        Because the successor exists before the transaction commits, writes
+        continue immediately: closing never leaves an evaluation with nowhere to
+        file its evidence.
+
+        The operator comes from the verified token, never from the payload.
+      tags: [reconciliation.v1]
+      responses:
+        '201':
+          description: The closure that was just sealed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Closure' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:write]
+
+  /closures/{closureID}/verify:
+    parameters:
+      - { name: closureID, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      summary: Verify a closure's signature
+      operationId: verifyClosure
+      description: |
+        Re-derives the closure's hash from its stored fields — the per-period
+        breakdown included, through the state hash — and checks the signature
+        against the key that signed it, including a retired one.
+
+        An auditor can and should do this themselves: everything needed is
+        published and the hash is unkeyed. The endpoint exists so they can
+        confirm their own tooling agrees with ours before relying on it.
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The verification result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClosureVerification' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
+  /closing-schedule:
+    get:
+      summary: Get the closing cadence
+      operationId: getClosingSchedule
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The cron rotating closures. Empty means closing is manual.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClosingSchedule' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+    put:
+      summary: Set the closing cadence
+      operationId: setClosingSchedule
+      description: |
+        Stores the cron that rotates closures — `0 0 * * *` daily, `0 0 1 * *`
+        monthly, empty to close by hand only.
+
+        Changing it mid-flight only makes the next closure longer or shorter.
+        Closures already closed are unaffected, which is what makes the cadence
+        safe to change at all, and why this is a stored setting rather than a
+        boot flag.
+      tags: [reconciliation.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClosingSchedule' }
+      responses:
+        '200':
+          description: The stored cadence.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClosingSchedule' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:write]
+
+  /periods/{periodID}:
+    parameters:
+      - { name: periodID, in: path, required: true, schema: { type: string } }
+    get:
+      summary: What is attested for a business period
+      operationId: getPeriod
+      description: |
+        Resolves a business period — `2026-05`, `2026-W12`, `2026-05-15` — to the
+        closures that observed it, with that period's signed figures.
+
+        The read path still speaks in business periods even though closing no
+        longer does. A period id carries a meaning no operational boundary can:
+        it comes from the evaluation's point-in-time rather than the wall clock,
+        so a backfill of May run in August belongs to May.
+
+        A period nothing has attested yet returns `OPEN` with no attestations
+        rather than 404 — absence is the open state, and a 404 would leave a
+        client guessing whether the period is open or the id was wrong.
+
+        More than one attestation means the period's evidence was recorded across
+        several closings, and an auditor needs all of them.
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The period's attestations.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PeriodAttestation' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
+  /rules/{ruleID}/revisions:
+    parameters: [{ $ref: '#/components/parameters/RuleID' }]
+    get:
+      summary: List a control's frozen definitions
+      operationId: listRuleRevisions
+      description: |
+        Returns every revision of the control, newest first. The rule itself only
+        ever holds its latest definition, so without these an evaluation
+        referencing revision 3 of a control now at revision 7 could not be
+        explained — you would have the verdict but not what was checked.
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The control's revisions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/RuleRevision' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
+  /rules/{ruleID}/revisions/{revision}:
+    parameters:
+      - { $ref: '#/components/parameters/RuleID' }
+      - { name: revision, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      summary: Get one frozen control definition
+      operationId: getRuleRevision
+      description: |
+        Returns the control exactly as it stood at that revision — what an
+        evaluation recording this revision actually evaluated.
+      tags: [reconciliation.v1]
+      responses:
+        '200':
+          description: The frozen definition.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RuleRevision' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+      security:
+        - Authorization: [reconciliation:read]
+
 components:
   parameters:
     PageSize:
@@ -556,6 +934,180 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/RulePatchRequest' }
   schemas:
+
+    AuditSubject:
+      type: object
+      description: |
+        Who performed the operation, derived from the verified bearer token — not
+        from a client-supplied field. `source` names which identifier
+        `sourceValue` holds, and it enters the hash as a distinct tag, so a
+        machine-run control and a caller-less request are cryptographically
+        distinguishable rather than distinguishable by convention.
+      properties:
+        actor: { type: string, description: 'Human-readable form, e.g. `system:scheduler` or the token subject.' }
+        subject: { type: string, description: 'OIDC `sub`, or the client id for a machine-to-machine token. Empty for a system component.' }
+        source: { type: string, enum: [issuer, client_id, system_component] }
+        sourceValue: { type: string, description: 'The issuer URL, the client id, or the component name.' }
+        scopes: { type: array, items: { type: string }, description: 'Token scopes, stored sorted so the hash does not depend on emission order.' }
+        system: { type: boolean, description: 'True when the module itself acted rather than an authenticated caller.' }
+
+    AuditEntry:
+      type: object
+      description: One link of the hash chain.
+      properties:
+        sequence: { type: integer, format: int64, description: 'Dense logical position. Consecutive by construction, so a gap means an entry was removed.' }
+        at: { type: string, format: date-time }
+        kind:
+          type: string
+          enum: [rule.created, rule.revised, rule.deleted, evaluation.committed, alert.transition, period.sealed]
+        ruleID: { type: string, format: uuid }
+        ruleRevision: { type: integer, format: int64 }
+        alertID: { type: string, format: uuid }
+        evaluationID: { type: string, format: uuid }
+        periodID: { type: string }
+        subject: { $ref: '#/components/schemas/AuditSubject' }
+        mementoDigest: { type: string, description: 'Hex BLAKE3 digest of the canonical payload. Unkeyed, so you can check it yourself.' }
+        prevHash: { type: string, description: 'Hex hash of the preceding entry. Absent on the first entry.' }
+        hash: { type: string, description: 'Hex keyed BLAKE3 over the previous hash and every field above. Keyed with an installation secret, so it cannot be recomputed from a database dump alone.' }
+        hashVersion: { type: integer }
+        memento: { type: string, description: 'Base64 of the exact canonical bytes that were hashed. Single-entry reads only.' }
+        mementoJSON: { type: object, description: 'The same bytes parsed, for reading. Single-entry reads only.' }
+        createdAt: { type: string, format: date-time }
+
+    AuditEntriesResponse:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        next: { type: integer, format: int64, description: 'Pass as `after` to continue. Absent on the last page.' }
+        head: { type: integer, format: int64, description: 'Where the journal ends right now.' }
+        headHash: { type: string, description: 'Hex hash at the head.' }
+
+    VerifyChainRequest:
+      type: object
+      description: |
+        An empty body verifies the whole journal. Give either a sequence range or
+        a `periodID`, not both.
+      properties:
+        fromSequence: { type: integer, format: int64 }
+        toSequence: { type: integer, format: int64 }
+        periodID: { type: string, description: 'Verify exactly the range this period''s seal covers.' }
+
+    ChainVerification:
+      type: object
+      properties:
+        ok: { type: boolean }
+        firstSequence: { type: integer, format: int64 }
+        lastSequence: { type: integer, format: int64 }
+        entriesWalked: { type: integer, format: int64 }
+        violation:
+          type: string
+          enum: [HASH_MISMATCH, SEQUENCE_GAP, BROKEN_LINK, MEMENTO_DIGEST_MISMATCH]
+        atSequence: { type: integer, format: int64, description: 'Where the walk stopped.' }
+        detail: { type: string, description: 'What went wrong, in terms an auditor can quote.' }
+        sealsCrossed: { type: array, items: { type: string }, description: 'Closures traversed and re-derived during the walk, named by the business periods they observed.' }
+
+    Closure:
+      type: object
+      description: |
+        A contiguous, sealed segment of the journal.
+
+        `firstSequence` is assigned when the closure is opened, not derived when
+        it is closed — the range is a record of what happened rather than a
+        deduction that can be wrong. Closures partition the journal with no gap
+        and no overlap.
+
+        The business period label is not lost, it is demoted: it belongs on the
+        evidence, and `periods` carries the per-label breakdown that `stateHash`
+        covers and the signature therefore binds.
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [OPEN, CLOSED] }
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, description: 'Absent while the closure is open.' }
+        firstSequence: { type: integer, format: int64, description: 'Assigned when the closure opened.' }
+        lastSequence: { type: integer, format: int64, description: 'Chain head at closing. `first - 1` means the closure covered nothing, which is a legitimate answer rather than an error.' }
+        entryCount: { type: integer, format: int64 }
+        lastAuditHash: { type: string, description: 'Hex chain head at closing. Verification resumes across the boundary from here.' }
+        periods:
+          type: array
+          description: 'The business periods this closure observed, sorted by id.'
+          items: { $ref: '#/components/schemas/ClosurePeriod' }
+        stateHash: { type: string, description: 'Hex digest of the per-period breakdown, so the closure commits to the business outcome and not only to the range.' }
+        sealingHash: { type: string, description: 'Hex. The single value standing for the whole closure. Unkeyed, so it is reproducible from the fields above by anyone.' }
+        signature: { type: string, description: 'Base64 Ed25519 signature over `sealingHash`. This is what makes the closure verifiable without trusting this service.' }
+        signingKeyID: { type: string, description: 'Which published key verifies the signature.' }
+        closedBy: { $ref: '#/components/schemas/AuditSubject' }
+        auditSequence: { type: integer, format: int64, description: 'The journal entry recording this closing. It lands after the boundary it describes, so it belongs to the following closure.' }
+
+    ClosurePeriod:
+      type: object
+      description: One business period's figures inside a closure.
+      properties:
+        periodID: { type: string, example: '2026-05' }
+        entryCount: { type: integer, format: int64, description: 'Journal entries carrying this period id. Entries belonging to no period, such as rule.created, are counted in the closure total but appear in no period.' }
+        alertCount: { type: integer, format: int64 }
+        unresolvedCount: { type: integer, format: int64, description: 'How many discrepancies were still open — usually the first figure an auditor asks for.' }
+        stateHash: { type: string, description: 'Hex digest of this period''s resulting alert state.' }
+        ended: { type: boolean, description: 'Whether the period''s calendar span was over at closing time.' }
+        frozen: { type: boolean, description: 'Whether the period stopped accepting writes. A closure running mid-period attests what it saw without freezing it.' }
+
+    ClosureVerification:
+      type: object
+      properties:
+        closureID: { type: integer, format: int64 }
+        ok: { type: boolean }
+        reason: { type: string, description: 'Why verification failed, when it did.' }
+        closure: { $ref: '#/components/schemas/Closure' }
+
+    PeriodAttestation:
+      type: object
+      description: What is attested for one business period, and by which closures.
+      properties:
+        periodID: { type: string }
+        status: { type: string, enum: [OPEN, SEALED] }
+        attestations:
+          type: array
+          items:
+            type: object
+            properties:
+              period: { $ref: '#/components/schemas/ClosurePeriod' }
+              closure: { $ref: '#/components/schemas/Closure' }
+
+    ClosingSchedule:
+      type: object
+      required: [cron]
+      properties:
+        cron: { type: string, example: '0 0 1 * *', description: 'Standard five-field cron. Empty means closing is manual.' }
+
+    VerificationKey:
+      type: object
+      properties:
+        keyID: { type: string }
+        publicKey: { type: string, description: 'Base64 Ed25519 public key.' }
+        algorithm: { type: string, example: Ed25519 }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        retiredAt: { type: string, format: date-time }
+        thumbprint: { type: string }
+
+    RuleRevision:
+      type: object
+      description: An immutable snapshot of a control definition at one revision.
+      properties:
+        ruleID: { type: string, format: uuid }
+        revision: { type: integer, format: int64 }
+        name: { type: string }
+        templateKind: { type: string }
+        templateSpec: { type: object }
+        explanationCEL: { type: string }
+        severity: { type: string }
+        cadence: { type: string }
+        enabled: { type: boolean }
+        schedule: { type: object }
+        notifications: { type: array, items: { type: string } }
+        labels: { type: object, additionalProperties: { type: string } }
+        auditSequence: { type: integer, format: int64, description: 'The journal entry that witnessed this revision. Zero for definitions recovered when the journal was introduced — recovered, not witnessed, and the distinction is left visible.' }
+        createdAt: { type: string, format: date-time }
     QueryBuilder:
       type: object
       additionalProperties: true
@@ -1039,6 +1591,7 @@ components:
           additionalProperties: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+        auditSequence: { type: integer, format: int64, nullable: true, description: "Journal entry that witnessed this alert's most recent transition. Follow it to the hashed record via /audit-entries/{sequence}." }
     AlertResponse:
       type: object
       required: [data]
@@ -1086,6 +1639,7 @@ components:
         at: { type: string, format: date-time }
         isReopen: { type: boolean }
         notify: { type: boolean, description: "Whether this transition was published to the message bus. false = recorded for audit but suppressed." }
+        auditSequence: { type: integer, format: int64, nullable: true, description: "Journal entry that witnessed this transition. Follow it to the hashed record via /audit-entries/{sequence}." }
     AlertEventsCursorResponse:
       type: object
       required: [cursor]
